@@ -1,0 +1,7 @@
+TARGETNAME=CSTLabCycle
+TARGETTYPE=DRIVER
+TARGETPATH=obj
+
+SOURCES=cstlabcycle.c
+
+INCLUDES=$(WDKPATH)\inc\ddk;$(WDKPATH)\inc\api

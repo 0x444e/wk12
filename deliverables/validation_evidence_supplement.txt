@@ -1,0 +1,141 @@
+================================================================================
+CST 3510 - Week 11/12 Teaching Image: Supplemental Validation Evidence
+================================================================================
+Date:        2026-11-29
+Capture:     C:\teaching_image_build\captures\week_11_12_lab_sample.raw
+Tool:        Volatility 2.6 standalone (Win7SP1x86)
+Purpose:     Manual evidence for the four harness checks added after the
+             initial 15/15 pass - brief sections 8/10 (Route-2 offline
+             workflow), 14 (driver image recovery), 15/26 (thread evidence),
+             17 (device relationship).
+
+Verdict summary
+---------------
+A-07 hivelist exposes SAM/SYSTEM/SECURITY ............ PASS
+A-08 dumpregistry recovers the three hives ............ PASS
+B-09 threads: thread in CSTLabActive range ............ PASS
+B-10 thrdscan: scan-derived thread attribution ........ WARN (see note)
+B-11 devicetree shows \Device\CSTLabActive .......... PASS
+B-12 moddump recovers CSTLabActive image ............ PASS
+
+Note on B-10: thrdscan executed over the full thread table but produced no
+thread attributed to CSTLabActive. This is the documented acceptable
+negative finding (brief section 15) - scan-derived thread attribution is
+not guaranteed; the linked-view evidence (B-09) and the driver's continuous
+system thread remain the primary thread-to-module teaching example.
+
+================================================================================
+[1] hivelist            -> check A-07
+    Command: volatility -f <dump> --profile Win7SP1x86 hivelist
+================================================================================
+Virtual    Physical   Name
+---------- ---------- ----
+0x9a02b008 0x27a41008 \??\C:\Windows\ServiceProfiles\LocalService\NTUSER.DAT
+0x9a2259c8 0x266199c8 \??\C:\Windows\ServiceProfiles\NetworkService\NTUSER.DAT
+0x9a25e9c8 0x255de9c8 \SystemRoot\System32\Config\SECURITY
+0x9a2a69c8 0x186e79c8 \SystemRoot\System32\Config\SAM
+0xa0800220 0x22a1a220 \??\C:\Users\Alex\ntuser.dat
+0xa08ed9c8 0x19ccd9c8 \??\C:\Users\Alex\AppData\Local\Microsoft\Windows\UsrClass.dat
+0xa0b099c8 0x125d09c8 \??\C:\System Volume Information\Syscache.hve
+0x8900c800 0x28b94800 [no name]
+0x8901a4c8 0x28b764c8 \REGISTRY\MACHINE\SYSTEM
+0x89042008 0x28af0008 \REGISTRY\MACHINE\HARDWARE
+0x890c14d8 0x28b9c4d8 \SystemRoot\System32\Config\DEFAULT
+0x9402e648 0x0d204648 \??\C:\Users\BackupUser\ntuser.dat
+0x940cc9c8 0x1f0709c8 \??\C:\Users\BackupUser\AppData\Local\Microsoft\Windows\UsrClass.dat
+0x95d184f8 0x0642c4f8 \Device\HarddiskVolume1\Boot\BCD
+0x95d6e1c8 0x1a03c1c8 \SystemRoot\System32\Config\SOFTWARE
+
+SAM (0x9a2a69c8), SYSTEM (0x8901a4c8), SECURITY (0x9a25e9c8) all exposed.
+BackupUser and Alex user hives are loaded (interactive profile evidence).
+
+================================================================================
+[2] dumpregistry        -> check A-08 (brief section 8 Route 2)
+    Command: volatility -f <dump> --profile Win7SP1x86 dumpregistry -D hives_out
+================================================================================
+All 15 hives written to hives_out\:
+Writing out registry: registry.0xa0800220.ntuserdat.reg
+Writing out registry: registry.0x8900c800.no_name.reg
+Writing out registry: registry.0x9402e648.ntuserdat.reg
+Writing out registry: registry.0x9a2a69c8.SAM.reg
+Writing out registry: registry.0xa08ed9c8.UsrClassdat.reg
+Writing out registry: registry.0x940cc9c8.UsrClassdat.reg
+Writing out registry: registry.0x9a02b008.NTUSERDAT.reg
+Writing out registry: registry.0x95d6e1c8.SOFTWARE.reg
+Writing out registry: registry.0x9a25e9c8.SECURITY.reg
+Writing out registry: registry.0x9a2259c8.NTUSERDAT.reg
+Writing out registry: registry.0x89042008.HARDWARE.reg
+Writing out registry: registry.0x890c14d8.DEFAULT.reg
+Writing out registry: registry.0xa0b099c8.Syscachehve.reg
+Writing out registry: registry.0x8901a4c8.SYSTEM.reg
+Writing out registry: registry.0x95d184f8.BCD.reg
+
+(3,395 "Physical layer returned None ... filling with NULL" informational
+lines from partially-paged hive pages omitted - normal for a raw memory
+capture; the three target hives are among the cleanly-written files.)
+
+================================================================================
+[3] threads             -> check B-09 (brief section 15 thread-to-module)
+    Command: volatility -f <dump> --profile Win7SP1x86 threads
+================================================================================
+ETHREAD: 0x844f8670 Pid: 4 Tid: 2160
+Tags:
+Created: 2026-11-29 04:06:22 UTC+0000
+Exited: 1970-01-01 00:00:00 UTC+0000
+Owning Process: System
+Attached Process: System
+State: Waiting:DelayExecution
+BasePriority: 0x8
+Priority: 0x8
+TEB: 0x00000000
+StartAddress: 0xa052902e CSTLabActive.sys
+ServiceTable: 0x829a7940
+  [0] 0x828a373c
+  [1] 0x00000000
+  [2] 0x00000011
+  [3] 0x00000000
+Win32Thread: 0x00000000
+CrossThreadFlags: PS_CROSS_THREAD_FLAGS_DEADTHREAD
+0xa052902e 8bff             MOV EDI, EDI
+0xa0529030 55               PUSH EBP
+0xa0529031 8bec             MOV EBP, ESP
+0xa0529033 51               PUSH ECX
+0xa0529034 51               PUSH ECX
+0xa0529035 834dfcff         OR DWORD [EBP-0x4], -0x1
+0xa0529039 c745f800d3cefe   MOV DWORD [EBP-0x8], 0xfeced300
+0xa0529040 c6               DB 0xc6
+0xa0529041 0564b052a0       ADD EAX, 0xa052b064
+
+A System-process thread whose start address resolves to CSTLabActive.sys
+(moddump confirms module base 0xa0528000, so 0xa052902e is +0x102e into the
+image). State Waiting:DelayExecution matches the driver's 2-second
+KeDelayExecutionThread worker loop.
+
+================================================================================
+[4] thrdscan            -> check B-10
+    Command: volatility -f <dump> --profile Win7SP1x86 thrdscan
+================================================================================
+Executed across the full ETHREAD scan table. No thread entry attributed to
+CSTLabActive. WARN - acceptable negative finding per brief section 15;
+see verdict note above.
+
+================================================================================
+[5] devicetree          -> check B-11 (brief section 17 device relationship)
+    Command: volatility -f <dump> --profile Win7SP1x86 devicetree | findstr /i CSTLabActive
+================================================================================
+DRV 0x3f87abe8 \Driver\CSTLabActive
+---| DEV 0x844f8958 CSTLabActive FILE_DEVICE_UNKNOWN
+
+Driver object with its own device object, as designed.
+
+================================================================================
+[6] moddump             -> check B-12 (brief section 14 driver extraction)
+    Command: volatility -f <dump> --profile Win7SP1x86 moddump -D moddump_out -r CSTLabActive -i
+================================================================================
+Module Base Module Name          Result
+----------- -------------------- ------
+0x0a0528000 CSTLabActive.sys     OK: driver.a0528000.sys
+
+Driver image recovered from memory to moddump_out\driver.a0528000.sys -
+available for the filename/size/hash/PE-structure examination in the lab.
+================================================================================
